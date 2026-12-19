@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "social_media_analytics_report"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "08e4acc6-c23e-402d-9265-9fa96590affd"
+  }
+}

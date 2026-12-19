@@ -1,0 +1,21 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-001
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["Post stats"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table 'Post stats'
+ref table DateTableTemplate_a81f1c71-7262-4d90-95eb-956c16b544fb
+ref table LocalDateTable_c1ac65a3-ae0a-4a6d-a4e6-e7e5237d1ddd
+ref table LocalDateTable_a8be53b3-3ac6-4577-be9b-8b4382196d4d
+
+ref cultureInfo en-US
+

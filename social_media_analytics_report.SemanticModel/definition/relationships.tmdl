@@ -1,0 +1,10 @@
+relationship 4add23f9-4be9-4c4a-9476-e33ebc730a1e
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'Post stats'.post_published_at
+	toColumn: LocalDateTable_c1ac65a3-ae0a-4a6d-a4e6-e7e5237d1ddd.Date
+
+relationship ba8cf168-3768-42df-b9b8-0b1eb5a382ed
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'Post stats'.post_date
+	toColumn: LocalDateTable_a8be53b3-3ac6-4577-be9b-8b4382196d4d.Date
+

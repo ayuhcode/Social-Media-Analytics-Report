@@ -1,0 +1,667 @@
+table 'Post stats'
+	lineageTag: a4b7aa45-f3b4-4ecc-ab46-388a68b4c090
+
+	measure 'Click per post' = (SUM('Post stats'[clicks]) / COUNT('Post stats'[post_id]))
+		lineageTag: 4a9bb56b-416d-4a89-b9af-c7e8b3efd438
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure post_number = ```
+			COUNT('Post stats'[post_id]) 
+			```
+		formatString: 0
+		lineageTag: 42b6a891-7a09-461a-bc77-16789c64b602
+
+	measure CTR =
+			
+			DIVIDE(SUM('Post stats'[clicks]), SUM('Post stats'[impressions]))
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 5f2e0ac2-93dd-45a6-a2ea-225329d3ccfd
+
+		extendedProperty MeasureTemplate =
+				{
+				  "version": 0,
+				  "daxTemplateName": "MathematicalDivision"
+				}
+
+		changedProperty = FormatString
+
+	measure 'Previous Quarter Engagement' = ```
+			
+			VAR __LATEST_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        ALL('Post stats'[QuarterNum])
+			    )
+			VAR __PREV_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        ALL('Post stats'[QuarterNum]),
+			        'Post stats'[QuarterNum] < __LATEST_QNUM
+			    )
+			VAR __LATEST_VAL = 
+			    CALCULATE(
+			        SUM('Post stats'[engagement]),
+			        'Post stats'[QuarterNum] = __LATEST_QNUM
+			    )
+			VAR __PREV_VAL = 
+			    CALCULATE(
+			        SUM('Post stats'[engagement]),
+			        ALL('Post stats'[QuarterNum]),
+			        'Post stats'[QuarterNum] = __PREV_QNUM
+			    )
+			RETURN
+			    DIVIDE(__LATEST_VAL - __PREV_VAL, __PREV_VAL)
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: f07f88d0-f3c1-4515-acca-cd69290ffec1
+
+		extendedProperty MeasureTemplate =
+				{
+				  "version": 0,
+				  "daxTemplateName": "DifferenceFrom"
+				}
+
+		changedProperty = FormatString
+
+	measure 'Cumulative Engagement' = ```
+			
+			VAR __SELECTED_QNUM = SELECTEDVALUE('Post stats'[QuarterNum])
+			VAR __LATEST_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        ALLSELECTED('Post stats'[QuarterNum])
+			    )
+			VAR __TARGET_QNUM = 
+			    IF(
+			        ISFILTERED('Post stats'[QuarterNum]) && NOT(ISBLANK(__SELECTED_QNUM)),
+			        -- If a specific quarter is filtered/clicked:
+			        CALCULATE(
+			            MAX('Post stats'[QuarterNum]),
+			            ALL('Post stats'[QuarterNum]),
+			            'Post stats'[QuarterNum] < __SELECTED_QNUM
+			        ),
+			        -- If all-time or platform-only is viewed:
+			        CALCULATE(
+			            MAX('Post stats'[QuarterNum]),
+			            ALL('Post stats'[QuarterNum]),
+			            'Post stats'[QuarterNum] < __LATEST_QNUM
+			        )
+			    )
+			RETURN
+			    IF(
+			        ISBLANK(__TARGET_QNUM),
+			        BLANK(),
+			        CALCULATE(
+			            SUM('Post stats'[engagement]),
+			            ALL('Post stats'[QuarterNum]),
+			            'Post stats'[QuarterNum] <= __TARGET_QNUM
+			        )
+			    )
+			```
+		formatString: 0
+		lineageTag: a6efd992-2613-4fbe-a2eb-d0715e1138f0
+
+	measure 'Avg eng. rate till q4 2024' = ```
+			
+			VAR __CURRENT_QNUM = MAX('Post stats'[QuarterNum])
+			VAR __PREV_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        REMOVEFILTERS('Post stats'),
+			        'Post stats'[QuarterNum] < __CURRENT_QNUM
+			    )
+			RETURN
+			    CALCULATE(
+			        DIVIDE(
+			            SUM('Post stats'[engagement]), 
+			            SUM('Post stats'[Views])
+			        ),
+			        REMOVEFILTERS('Post stats'[QuarterNum]),
+			        'Post stats'[QuarterNum] = __PREV_QNUM
+			    )
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 6a157eba-65ef-4ded-974b-3018de0df63a
+
+	measure 'QoQ Avg Engagement Rate % Growth' = ```
+			
+			VAR __CURRENT_RATE = CALCULATE(
+			        DIVIDE(
+			            SUM('Post stats'[engagement]), 
+			            SUM('Post stats'[views])
+			        ))
+			VAR __PREV_RATE = [Avg eng. rate till q4 2024]
+			RETURN
+			    IF(
+			        NOT ISBLANK(__PREV_RATE) && NOT ISBLANK(__CURRENT_RATE),
+			        DIVIDE(__CURRENT_RATE - __PREV_RATE, __PREV_RATE)
+			    )
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 9583cf8f-5a62-44ec-a184-ca6998fe226a
+
+	measure 'Click prev. quarter' = ```
+			VAR __SELECTED_DATE = MIN('Post stats'[post_date]) -- or your date column
+			VAR __LATEST_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        ALL('Post stats'[QuarterNum])
+			    )
+			VAR __PREV_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        ALL('Post stats'[QuarterNum]),
+			        'Post stats'[QuarterNum] < __LATEST_QNUM
+			    )
+			RETURN
+			    CALCULATE(
+			        SUM('Post stats'[clicks]),
+			        ALL('Post stats'[QuarterNum]),
+			        'Post stats'[QuarterNum] <= __PREV_QNUM
+			    )
+			```
+		formatString: 0.00
+		lineageTag: 7adcd765-a6be-4b27-946d-274646626673
+
+	measure 'QoQ total click' =
+			VAR __CURRENT_CUMULATIVE = SUM('Post stats'[clicks])
+			VAR __PREV_CUMULATIVE = [Click prev. quarter]
+			RETURN
+			    DIVIDE(__CURRENT_CUMULATIVE - __PREV_CUMULATIVE, __PREV_CUMULATIVE)
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 55e82fad-a00c-4b67-bf2b-a67b0f7b17a3
+
+	measure 'Previous Quarter Avg CTR' = ```
+			
+			VAR __CURRENT_QNUM = MAX('Post stats'[QuarterNum])
+			VAR __PREV_QNUM = 
+			    CALCULATE(
+			        MAX('Post stats'[QuarterNum]),
+			        REMOVEFILTERS('Post stats'),
+			        'Post stats'[QuarterNum] < __CURRENT_QNUM
+			    )
+			RETURN
+			    CALCULATE(
+			        'Post stats'[CTR],
+			        CALCULATETABLE(
+			            'Post stats',
+			            REMOVEFILTERS('Post stats'),
+			            'Post stats'[QuarterNum] = __PREV_QNUM
+			        )
+			    )
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 90b2ff6b-c21f-472f-bf70-e9c36612ce1c
+
+	measure 'QoQ Avg CTR %' =
+			
+			VAR __CURRENT_RATE = 'Post stats'[CTR]
+			VAR __PREV_RATE = [Previous Quarter Avg CTR]
+			RETURN
+			    IF(
+			        NOT ISBLANK(__PREV_RATE) && NOT ISBLANK(__CURRENT_RATE),
+			        DIVIDE(__CURRENT_RATE - __PREV_RATE, __PREV_RATE)
+			    )
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: db2b5c1a-fb22-493b-827a-cbcc3ce01843
+
+	measure 'like rate' =
+			
+			DIVIDE(SUM('Post stats'[likes]), SUM('Post stats'[impressions]))
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 2761fbca-c575-427a-8530-c724133c4171
+
+		extendedProperty MeasureTemplate =
+				{
+				  "version": 0,
+				  "daxTemplateName": "MathematicalDivision"
+				}
+
+		changedProperty = FormatString
+
+	measure 'intent gap' =
+			
+			[like rate] - average('Post stats'[click_through_rate])
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 8c591b7f-3036-4779-baae-04218a2b0049
+
+		extendedProperty MeasureTemplate =
+				{
+				  "version": 0,
+				  "daxTemplateName": "MathematicalSubtraction"
+				}
+
+		changedProperty = FormatString
+
+	measure 'Weighted avg. engagement rate' = ```
+			DIVIDE(
+			    SUM('Post stats'[engagement]), 
+			    SUM('Post stats'[views])
+			)
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: d897aa9d-57eb-40ae-a45d-66a60c25b1ee
+
+	measure 'Engagement Label - Last 2 Quarters' = ```
+			
+			VAR __CURRENT_PLATFORM = SELECTEDVALUE('Post stats'[platform])
+			VAR __IS_TARGET_PLATFORM = __CURRENT_PLATFORM IN { "YouTube", "LinkedIn" }
+			VAR __CURRENT_Q = MAX('Post stats'[QuarterNum])
+			VAR __ALL_QUARTERS = 
+			    CALCULATETABLE(
+			        VALUES('Post stats'[QuarterNum]),
+			        ALLSELECTED('Post stats')
+			    )
+			VAR __TOP_2_QUARTERS = 
+			    TOPN(2, __ALL_QUARTERS, 'Post stats'[QuarterNum], DESC)
+			RETURN
+			    IF(
+			        __IS_TARGET_PLATFORM && (__CURRENT_Q IN __TOP_2_QUARTERS),
+			        [Weighted avg. engagement rate],
+			        BLANK()
+			    )
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: ef5b75dc-ef30-4957-8c1b-dc3582596285
+
+	measure 'Weighted like rate' = sum('Post stats'[likes])/SUM('Post stats'[impressions])
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 6258d6bc-4026-441c-b488-42bbebc8f1b2
+
+	measure 'Label %GT click' =
+			
+			IF(
+			    SELECTEDVALUE('Post stats'[region]) IN { "Brazil", "Japan" },
+			    DIVIDE(
+			        SUM('Post stats'[clicks]),
+			        CALCULATE(SUM('Post stats'[clicks]), ALLSELECTED('Post stats'[region]))
+			    ),
+			    BLANK()
+			)
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 2dd1f8ed-6e14-42bf-b283-d76f9bedbda9
+
+	measure 'Label %GT post num' =
+			
+			IF(
+			    SELECTEDVALUE('Post stats'[region]) IN { "Brazil", "Japan" },
+			    DIVIDE(
+			        COUNTROWS('Post stats'),
+			        CALCULATE(COUNTROWS('Post stats'), ALLSELECTED('Post stats'[region]))
+			    ),
+			    BLANK()
+			)
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 5819b54c-12fb-4599-9296-d76eaef2927e
+
+	measure '%GT click' =
+			DIVIDE(
+			        SUM('Post stats'[clicks]),
+			        CALCULATE(SUM('Post stats'[clicks]), ALLSELECTED('Post stats'[region]))
+			    )
+		lineageTag: 8d790ba4-34b2-4e9d-943d-2bea96e4d33a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '%GT post_number' =
+			DIVIDE(
+			        COUNTROWS('Post stats'),
+			        CALCULATE(COUNTROWS('Post stats'), ALLSELECTED('Post stats'[region]))
+			    )
+		lineageTag: 111d967a-2bad-4f8b-85fe-2a6c29428ed6
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '%GT engagement' =
+			DIVIDE(
+			        SUM('Post stats'[engagement]),
+			        CALCULATE(SUM('Post stats'[engagement]), ALLSELECTED('Post stats'[region]))
+			    )
+		lineageTag: f694ef98-fbf0-4fe8-8456-7bdc51e5090f
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Click disproportional ratio' =
+			
+			DIVIDE([%GT click], [%GT post_number])
+		lineageTag: 85588b5d-06b3-4b0c-aac1-b62402918d28
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Engagement disproportional ratio' =
+			
+			DIVIDE([%GT engagement], [%GT post_number])
+		lineageTag: dbdedf99-fa94-47fb-becc-538916845b6a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Post Cohort Quadrant' = ```
+			
+			VAR CurrentPostCTR = [CTR]
+			VAR CurrentPostER = [Weighted avg. engagement rate]
+			
+			-- Dynamic 20th and 80th percentiles across all posts
+			VAR CTR_P20 = 
+			    PERCENTILEX.INC(
+			        ALLSELECTED('Post stats'[post_id]),
+			        [CTR],
+			        0.20
+			    )
+			VAR CTR_P80 = 
+			    PERCENTILEX.INC(
+			        ALLSELECTED('Post stats'[post_id]),
+			        [CTR],
+			        0.80
+			    )
+			
+			VAR ER_P20 = 
+			    PERCENTILEX.INC(
+			        ALLSELECTED('Post stats'[post_id]),
+			        [Weighted avg. engagement rate],
+			        0.20
+			    )
+			VAR ER_P80 = 
+			    PERCENTILEX.INC(
+			        ALLSELECTED('Post stats'[post_id]),
+			        [Weighted avg. engagement rate],
+			        0.80
+			    )
+			
+			RETURN
+			SWITCH(
+			    TRUE(),
+			    ISBLANK(CurrentPostCTR) || ISBLANK(CurrentPostER), BLANK(),
+			    CurrentPostCTR >= CTR_P80 && CurrentPostER >= ER_P80, "Star Performers (Top 20% Both)",
+			    CurrentPostCTR <= CTR_P20 && CurrentPostER <= ER_P20, "Chronic Drag (Bottom 20% Both)",
+			    CurrentPostCTR >= CTR_P80 && CurrentPostER <= ER_P20, "Click Engines (High CTR / Low ER)",
+			    CurrentPostCTR <= CTR_P20 && CurrentPostER >= ER_P80, "Passive Reach (High ER / Low CTR)",
+			    "Middle Core"
+			)
+			```
+		lineageTag: 014d287a-4840-4e61-9062-a09e522ecf56
+
+	column post_id
+		dataType: string
+		lineageTag: dbba9bd5-d022-4fa6-a11f-2f87d31ac126
+		summarizeBy: none
+		sourceColumn: post_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column platform
+		dataType: string
+		lineageTag: db468e07-3539-4c0a-b914-ace7c9aff054
+		summarizeBy: none
+		sourceColumn: platform
+
+		annotation SummarizationSetBy = Automatic
+
+	column content_type
+		dataType: string
+		lineageTag: ab2a1da0-e468-4549-92fd-24d8c51060fa
+		summarizeBy: none
+		sourceColumn: content_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column content_category
+		dataType: string
+		lineageTag: 35970e58-8a64-47b1-882c-2cefbb27baad
+		summarizeBy: none
+		sourceColumn: content_category
+
+		annotation SummarizationSetBy = Automatic
+
+	column post_type
+		dataType: string
+		lineageTag: 930985a3-081d-42e0-b5c4-1132c98c4886
+		summarizeBy: none
+		sourceColumn: post_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		lineageTag: f3d3bfef-e75e-4c3e-b60c-434d88b208a8
+		summarizeBy: none
+		sourceColumn: region
+
+		annotation SummarizationSetBy = Automatic
+
+	column longitude
+		dataType: double
+		lineageTag: 7281cce5-3ed6-41c5-ae4f-8ac990d56efb
+		dataCategory: Longitude
+		summarizeBy: none
+		sourceColumn: longitude
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column latitude
+		dataType: double
+		lineageTag: 6b88f4d0-a557-4d6a-b268-1b73b6e92979
+		dataCategory: Latitude
+		summarizeBy: none
+		sourceColumn: latitude
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column engagement
+		dataType: int64
+		formatString: 0
+		lineageTag: 5407c5cc-9a3b-41e2-a083-784c657e6890
+		summarizeBy: sum
+		sourceColumn: engagement
+
+		annotation SummarizationSetBy = Automatic
+
+	column views
+		dataType: int64
+		formatString: 0
+		lineageTag: 62920234-aa0c-4a6e-82a9-5fd87796e960
+		summarizeBy: sum
+		sourceColumn: views
+
+		annotation SummarizationSetBy = Automatic
+
+	column likes
+		dataType: int64
+		formatString: 0
+		lineageTag: 767582cc-d314-483a-9362-39149078bb71
+		summarizeBy: sum
+		sourceColumn: likes
+
+		annotation SummarizationSetBy = Automatic
+
+	column shares
+		dataType: int64
+		formatString: 0
+		lineageTag: 82796c8b-23c0-44d8-a1d1-144ce3751937
+		summarizeBy: sum
+		sourceColumn: shares
+
+		annotation SummarizationSetBy = Automatic
+
+	column comments
+		dataType: int64
+		formatString: 0
+		lineageTag: 32c0cc85-6187-470a-91c7-2e620b6f8132
+		summarizeBy: sum
+		sourceColumn: comments
+
+		annotation SummarizationSetBy = Automatic
+
+	column engagement_rate
+		dataType: double
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: e7d0fdaa-02ac-4ba3-a022-6a45a847a9e9
+		summarizeBy: sum
+		sourceColumn: engagement_rate
+
+		annotation SummarizationSetBy = Automatic
+
+	column impressions
+		dataType: int64
+		formatString: 0
+		lineageTag: f19bec7a-0518-4d9e-ba67-4ae7884dd49e
+		summarizeBy: sum
+		sourceColumn: impressions
+
+		annotation SummarizationSetBy = Automatic
+
+	column video_views
+		dataType: int64
+		formatString: 0
+		lineageTag: 9e268a44-2d4d-4b8d-b214-e24fc567c9d1
+		summarizeBy: sum
+		sourceColumn: video_views
+
+		annotation SummarizationSetBy = Automatic
+
+	column live_stream_views
+		dataType: int64
+		formatString: 0
+		lineageTag: 19ea3c32-f317-4ce7-b412-02d120b8700c
+		summarizeBy: sum
+		sourceColumn: live_stream_views
+
+		annotation SummarizationSetBy = Automatic
+
+	column clicks
+		dataType: int64
+		formatString: 0
+		lineageTag: 49a6212f-25dc-44a1-87b0-9c585c704795
+		summarizeBy: sum
+		sourceColumn: clicks
+
+		annotation SummarizationSetBy = Automatic
+
+	column click_through_rate
+		dataType: double
+		formatString: #,0.00%;-#,0.00%;#,0.00%
+		lineageTag: 1a0ad5ed-7aa4-407d-9414-e88738b2ed7e
+		summarizeBy: sum
+		sourceColumn: click_through_rate
+
+		annotation SummarizationSetBy = Automatic
+
+	column main_hashtag
+		dataType: string
+		lineageTag: bc114f06-c9e1-4ecd-a9b4-36e1c5070f82
+		summarizeBy: none
+		sourceColumn: main_hashtag
+
+		annotation SummarizationSetBy = Automatic
+
+	column post_published_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 6da19d86-04c7-4e7c-aacc-46c64e74a1b9
+		summarizeBy: none
+		sourceColumn: post_published_at
+
+		variation Variation
+			isDefault
+			relationship: 4add23f9-4be9-4c4a-9476-e33ebc730a1e
+			defaultHierarchy: LocalDateTable_c1ac65a3-ae0a-4a6d-a4e6-e7e5237d1ddd.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column post_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: ebded3cd-2d32-4614-8794-900f4a563d8c
+		summarizeBy: none
+		sourceColumn: post_date
+
+		variation Variation
+			isDefault
+			relationship: ba8cf168-3768-42df-b9b8-0b1eb5a382ed
+			defaultHierarchy: LocalDateTable_a8be53b3-3ac6-4577-be9b-8b4382196d4d.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column post_hour
+		dataType: int64
+		formatString: 0
+		lineageTag: ba296973-fede-48cd-90be-1d519579a4e2
+		summarizeBy: sum
+		sourceColumn: post_hour
+
+		annotation SummarizationSetBy = Automatic
+
+	column engagement_level
+		dataType: string
+		lineageTag: 8179a35c-1082-433f-b40a-4d8f603cf7ae
+		summarizeBy: none
+		sourceColumn: engagement_level
+
+		annotation SummarizationSetBy = Automatic
+
+	column post_time = switch(true, 'Post stats'[post_hour] >=7 && 'Post stats'[post_hour] <=10, "Morning", 'Post stats'[post_hour] >10 && 'Post stats'[post_hour] <=13, "Noon", 'Post stats'[post_hour] >13 && 'Post stats'[post_hour] <=18, "Afternoon", "Evening")
+		lineageTag: 2ff54ab2-5a8a-4780-b34f-41366043684c
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quarter = "Q" & FORMAT('Post stats'[post_date], "q") & " " & YEAR('Post stats'[post_date])
+		formatString: Date
+		lineageTag: 32895088-d1dd-467e-94ed-1cc1a35fab45
+		summarizeBy: none
+		sortByColumn: QuarterNum
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isCustom":true}
+
+	column QuarterNum = (YEAR('Post stats'[post_date]) * 10) + QUARTER('Post stats'[post_date])
+		formatString: 0
+		lineageTag: ae063c32-9e04-47a6-96ba-ea9d72f80a2a
+		summarizeBy: sum
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Region Custom Sort' =
+			
+			SWITCH(
+			    'Post stats'[region],
+			    "Brazil", 1,
+			    "Japan", 2,
+			    "USA", 3,
+			    "Canada", 4,
+			    "UK", 5,
+			    "India", 6,
+			    "Australia", 7,
+			    "Germany", 8,
+			    99
+			)
+		formatString: 0
+		lineageTag: a6ec2d9b-9a4b-464d-a48c-e539d34290ce
+		summarizeBy: sum
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Post stats' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents("D:\Q.CHÍNH\BI practice\da proj1.xlsx"), null, true),
+				    #"Post stats_Sheet" = Source{[Item="Post stats",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(#"Post stats_Sheet", [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"post_id", type text}, {"platform", type text}, {"content_type", type text}, {"content_category", type text}, {"post_type", type text}, {"region", type text}, {"longitude", type number}, {"latitude", type number}, {"engagement", Int64.Type}, {"views", Int64.Type}, {"likes", Int64.Type}, {"shares", Int64.Type}, {"comments", Int64.Type}, {"engagement_rate", type number}, {"impressions", Int64.Type}, {"video_views", Int64.Type}, {"live_stream_views", Int64.Type}, {"clicks", Int64.Type}, {"click_through_rate", type number}, {"main_hashtag", type text}, {"post_published_at", type datetime}, {"post_date", type date}, {"post_hour", Int64.Type}, {"engagement_level", type text}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+
